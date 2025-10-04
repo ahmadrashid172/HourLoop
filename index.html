@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مؤقت وساعة توقيف</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin:0; padding:0;
+    background: #e0e5ec;
+    color: #333;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .container {
+    background: #f5f7fa;
+    border-radius: 20px;
+    padding: 30px 25px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    width: 350px;
+    text-align: center;
+  }
+  .tabs {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+    gap: 10px;
+  }
+  .tabs button {
+    flex: 1;
+    padding: 10px 0;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    background: #cfd8e3;
+    color: #333;
+    transition: all 0.2s;
+  }
+  .tabs button.active {
+    background: #91a6b8;
+    color: white;
+  }
+  .time-display {
+    font-size: 48px;
+    margin-bottom: 15px;
+    padding: 10px 0;
+    border-radius: 12px;
+    background: #dce1e8;
+    user-select: none;
+  }
+  .time-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 15px;
+  }
+  .time-buttons button {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #91a6b8;
+    color: white;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  .time-buttons button:hover {
+    background: #738195;
+  }
+  .controls button {
+    padding: 10px 20px;
+    margin: 5px;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    color: white;
+    transition: all 0.2s;
+  }
+  .start { background: #6aa84f; }
+  .start:hover { background: #558833; }
+  .reset { background: #e06666; }
+  .reset:hover { background: #b33a3a; }
+  [contenteditable] { outline: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="tabs">
+    <button id="countdownBtn" class="active">مؤقت</button>
+    <button id="stopwatchBtn">ساعة توقيف</button>
+  </div>
+
+  <div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div id="time" class="time-display" contenteditable="true">00:05:00</div>
+    <div class="time-buttons" id="quickButtons" style="display:flex;flex-direction:column;gap:5px;">
+      <button data-add="300">+5 دقائق</button>
+      <button data-add="600">+10 دقائق</button>
+      <button data-add="1800">+30 دقائق</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="start" class="start">ابدأ</button>
+    <button id="reset" class="reset">إعادة ضبط</button>
+  </div>
+</div>
+
+<script>
+let mode="countdown"; // countdown or stopwatch
+let running=false, timer=null, endTime=0, startTime=0, elapsed=0;
+const timeEl=document.getElementById('time');
+const startBtn=document.getElementById('start');
+const resetBtn=document.getElementById('reset');
+const countdownBtn=document.getElementById('countdownBtn');
+const stopwatchBtn=document.getElementById('stopwatchBtn');
+const quickButtons=document.querySelectorAll('#quickButtons button');
+
+// تنسيق الوقت
+function format(ms){
+  let total=Math.max(0,Math.floor(ms/1000));
+  let h=String(Math.floor(total/3600)).padStart(2,'0');
+  let m=String(Math.floor((total%3600)/60)).padStart(2,'0');
+  let s=String(total%60).padStart(2,'0');
+  return `${h}:${m}:${s}`;
+}
+// تحليل الوقت من النص
+function parseTime(txt){
+  let parts=txt.split(":").map(x=>parseInt(x)||0);
+  while(parts.length<3) parts.unshift(0);
+  return (parts[0]*3600+parts[1]*60+parts[2])*1000;
+}
+// صوت عند انتهاء المؤقت
+function beep(){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const osc=ctx.createOscillator();
+  osc.type="sine"; osc.frequency.value=800;
+  osc.connect(ctx.destination); osc.start();
+  setTimeout(()=>{osc.stop(); ctx.close();},1000);
+}
+// تحديث العرض
+function update(){
+  if(mode==="countdown"){
+    let left=endTime-Date.now();
+    if(left<=0){
+      clearInterval(timer); running=false;
+      timeEl.textContent="00:00:00";
+      startBtn.textContent="ابدأ";
+      beep();
+    } else {
+      timeEl.textContent=format(left);
+    }
+  } else {
+    let now=Date.now();
+    let diff=elapsed+(now-startTime);
+    timeEl.textContent=format(diff);
+  }
+}
+
+// زر البدء/إيقاف
+startBtn.onclick=()=>{
+  if(!running){
+    if(mode==="countdown"){
+      let ms=parseTime(timeEl.textContent);
+      if(ms<=0) return;
+      endTime=Date.now()+ms;
+      timer=setInterval(update,200);
+    } else {
+      startTime=Date.now();
+      timer=setInterval(update,200);
+    }
+    running=true;
+    startBtn.textContent="إيقاف مؤقت";
+  } else {
+    clearInterval(timer);
+    running=false;
+    if(mode==="stopwatch"){
+      elapsed+=Date.now()-startTime;
+    }
+    startBtn.textContent="ابدأ";
+  }
+};
+
+// زر إعادة الضبط
+resetBtn.onclick=()=>{
+  clearInterval(timer);
+  running=false;
+  elapsed=0;
+  if(mode==="countdown"){
+    timeEl.textContent="00:05:00";
+  } else {
+    timeEl.textContent="00:00:00";
+  }
+  startBtn.textContent="ابدأ";
+};
+
+// تبديل الوضع
+countdownBtn.onclick=()=>{
+  mode="countdown";
+  countdownBtn.classList.add("active");
+  stopwatchBtn.classList.remove("active");
+  resetBtn.click();
+  document.getElementById('quickButtons').style.display="flex";
+};
+stopwatchBtn.onclick=()=>{
+  mode="stopwatch";
+  stopwatchBtn.classList.add("active");
+  countdownBtn.classList.remove("active");
+  resetBtn.click();
+  document.getElementById('quickButtons').style.display="none";
+};
+
+// أزرار المؤقت السريع
+quickButtons.forEach(btn=>{
+  btn.onclick=()=>{
+    let add=parseInt(btn.dataset.add)*1000; // بالملي ثانية
+    let current=parseTime(timeEl.textContent);
+    timeEl.textContent=format(current+add);
+  }
+});
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
